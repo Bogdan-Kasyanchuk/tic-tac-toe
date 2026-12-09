@@ -28,8 +28,8 @@ const AuthSplitLayout: FC<AuthSplitLayoutProps> = ({ hero, headline, lead, footn
             <div className="flex flex-col gap-10">
                 <HeroBoard variant={ hero } />
                 <div className="flex max-w-115 flex-col gap-4">
-                    <h1 className="font-display text-hero font-extrabold tracking-title">{ headline }</h1>
-                    <p className="text-lg text-muted-foreground">{ lead }</p>
+                    <h1 className="font-display text-display font-extrabold tracking-title">{ headline }</h1>
+                    <p className="text-xl text-muted-foreground">{ lead }</p>
                 </div>
             </div>
             <p className="text-sm text-subtle">{ footnote }</p>

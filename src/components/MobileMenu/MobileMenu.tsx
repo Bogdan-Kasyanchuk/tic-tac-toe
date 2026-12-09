@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react';
 import { ArrowLeft, LogOut, Menu, Share2, X } from 'lucide-react';
 import { type FC, useState } from 'react';
 
-import CopyButton from '@/components/CopyButton';
+import GameCode from '@/components/GameCode';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import UserAvatar from '@/components/UserAvatar';
@@ -73,25 +73,16 @@ const MobileMenu: FC<MobileMenuProps> = ({ gameCode, tone, onRequest }) => {
                     />
                     <span className="flex min-w-0 flex-col">
                         { /* Довге ім'я й пошта переносяться, а не обрізаються; аватар лишається по центру */ }
-                        <span className="text-lg font-semibold wrap-anywhere">{ name }</span>
+                        <span className="font-semibold wrap-anywhere">{ name }</span>
                         <span className="text-sm wrap-anywhere text-muted-foreground">{ me?.email }</span>
                     </span>
                 </div>
                 <hr className="border-border" />
                 { gameCode && (
                     <div className="flex flex-col gap-2 px-2">
-                        <span className="text-sm leading-none font-medium tracking-label text-muted-foreground uppercase">Game ID</span>
-                        <div className="flex gap-2">
-                            <span
-                                title={ gameCode }
-                                className="h-12.5 min-w-0 flex-1 truncate rounded-lg border border-border bg-field px-4 font-mono text-lg leading-12 font-medium"
-                            >{ gameCode }</span>
-                            <CopyButton
-                                text={ gameCode }
-                                label="Copy game ID"
-                                success="Game ID copied"
-                            />
-                        </div>
+                        { /* ID — лише для читання вголос; діляться лінком пунктом нижче */ }
+                        <span className="text-sm leading-none font-medium text-muted-foreground">Game ID</span>
+                        <GameCode code={ gameCode } />
                     </div>
                 ) }
                 <nav className="flex flex-col">
@@ -126,7 +117,7 @@ const MobileMenu: FC<MobileMenuProps> = ({ gameCode, tone, onRequest }) => {
                     ) }
                     <Button
                         variant="ghost"
-                        className={ `${ ITEM } text-danger hover:text-danger` }
+                        className={ ITEM }
                         onClick={
                             () => {
                                 request('signOut');

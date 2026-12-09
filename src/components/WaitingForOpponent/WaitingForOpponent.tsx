@@ -1,14 +1,18 @@
-import { Link2, Share2 } from 'lucide-react';
-import type { FC, ReactNode } from 'react';
+import { Check, Link2, Share2 } from 'lucide-react';
+import { type FC, type ReactNode, useState } from 'react';
 
-import CopyButton from '@/components/CopyButton';
+import GameCode from '@/components/GameCode';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import UserAvatar from '@/components/UserAvatar';
 import useLeaveGame from '@/hooks/useLeaveGame';
 import useMediaQuery, { DESKTOP } from '@/hooks/useMediaQuery';
 import cn from '@/lib/cn';
+import { firstName } from '@/lib/initials';
 import { copyInvite, shareInvite } from '@/lib/invite';
+import type { PlayerView } from '@/types/game';
+import { type Mark, otherMark } from '@convex/rules';
 
 const DOT = cn([
     'size-2.5 animate-wait-pulse rounded-full bg-circle motion-reduce:animate-none motion-reduce:opacity-70',
@@ -40,60 +44,68 @@ const Backdrop: FC = () => (
     />
 );
 
-// Самі діалог і шторка не закриваються: без суперника гра не почнеться, вийти можна кнопкою «Cancel and leave» або через шапку
-const WaitingForOpponent: FC<{ code: string }> = ({ code }) => {
+const preventDefault = (event: Event) => {
+    event.preventDefault();
+};
+
+type WaitingForOpponentProps = {
+    code: string,
+    me: Mark,
+    // Суперник, що щойно зайшов; null — ще чекаємо
+    opponent: PlayerView | null,
+    onGoToBoard: () => void
+};
+
+const markName = (mark: Mark) => (mark === 'circle' ? 'Circle' : 'Cross');
+
+// Коло завжди ходить першим
+const whoMovesFirst = (me: Mark, opponent: PlayerView) => (me === 'circle'
+    ? 'You play Circle, so you move first.'
+    : `You play ${ markName(me) }, so ${ firstName(opponent.name) } moves first.`);
+
+// Одна дія за раз (аркуш Components): спершу «поділитися лінком», після нього кнопка стає вторинною «Copy again»,
+// а коли суперник зайшов — вміст замінює «… joined» з кнопкою до поля. Сам діалог не закривається: без суперника гра не почнеться,
+// вийти можна кнопкою «Cancel and leave» або через шапку
+const WaitingForOpponent: FC<WaitingForOpponentProps> = ({ code, me, opponent, onGoToBoard }) => {
     const isDesktop = useMediaQuery(DESKTOP);
     const leaveGame = useLeaveGame(code);
+    const [ shared, setShared ] = useState(false);
 
-    const body: ReactNode = (
+    // На десктопі лінк копіюється, на телефоні — системне «Поділитися»
+    const share = async () => {
+        if (await (isDesktop ? copyInvite(code) : shareInvite(code))) {
+            setShared(true);
+        }
+    };
+
+    const shareLabel = isDesktop
+        ? { first: 'Copy invite link', again: 'Link copied. Copy again', icon: <Link2 /> }
+        : { first: 'Share invite link', again: 'Link shared. Share again', icon: <Share2 /> };
+
+    const title = opponent ? `${ opponent.name } joined` : 'Waiting for an opponent';
+
+    const description = opponent
+        ? whoMovesFirst(me, opponent)
+        : `${ isDesktop ? 'Copy' : 'Share' } the invite link, or read out the game ID. The game starts when your friend joins.`;
+
+    const waitingBody: ReactNode = (
         <>
-            <div className="flex gap-2">
-                <p
-                    title={ code }
-                    className="h-12.5 min-w-0 flex-1 truncate rounded-lg border border-border bg-field px-4 font-mono text-lg leading-12 font-medium"
-                >
-                    { code }
-                </p>
-                <CopyButton
-                    text={ code }
-                    label="Copy game ID"
-                    success="Game ID copied"
-                />
+            <div className="flex flex-col gap-2">
+                <span className="text-sm leading-none font-medium text-label">Game ID</span>
+                <GameCode code={ code } />
             </div>
-            <div
-                className={
-                    cn([
-                        'flex flex-col gap-2',
-                        'md:gap-3'
-                    ])
-                }
-            >
-                { isDesktop
-                    ? (
-                        <Button
-                            variant="secondary"
-                            onClick={
-                                () => {
-                                    void copyInvite(code);
-                                }
-                            }
-                        >
-                            <Link2 />
-                            Copy invite link
-                        </Button>
-                    )
-                    : (
-                        <Button
-                            onClick={
-                                () => {
-                                    void shareInvite(code);
-                                }
-                            }
-                        >
-                            <Share2 />
-                            Share invite link
-                        </Button>
-                    ) }
+            <div className="flex flex-col gap-2">
+                <Button
+                    variant={ shared ? 'secondary' : 'default' }
+                    onClick={
+                        () => {
+                            void share();
+                        }
+                    }
+                >
+                    { shared ? <Check /> : shareLabel.icon }
+                    { shared ? shareLabel.again : shareLabel.first }
+                </Button>
                 <Button
                     variant="ghost"
                     onClick={
@@ -108,6 +120,17 @@ const WaitingForOpponent: FC<{ code: string }> = ({ code }) => {
         </>
     );
 
+    const goToBoard: ReactNode = <Button onClick={ onGoToBoard }>Go to the board</Button>;
+
+    const avatar: ReactNode = opponent && (
+        <UserAvatar
+            name={ opponent.name }
+            avatar={ opponent.avatar }
+            tone={ otherMark(me) }
+            size="md"
+        />
+    );
+
     if (isDesktop) {
         return (
             <Dialog
@@ -117,23 +140,30 @@ const WaitingForOpponent: FC<{ code: string }> = ({ code }) => {
                 <DialogContent
                     showCloseButton={ false }
                     className="top-[calc(50%+2.25rem)] flex flex-col gap-6"
-                    onEscapeKeyDown={
-                        event => {
-                            event.preventDefault();
-                        }
-                    }
-                    onInteractOutside={
-                        event => {
-                            event.preventDefault();
-                        }
-                    }
+                    onEscapeKeyDown={ preventDefault }
+                    onInteractOutside={ preventDefault }
                 >
-                    <WaitDots />
-                    <div className="flex flex-col gap-3">
-                        <DialogTitle className="font-display text-dialog-title font-bold tracking-heading">Waiting for an opponent</DialogTitle>
-                        <DialogDescription>Send this game ID to a friend. The game starts as soon as they join.</DialogDescription>
-                    </div>
-                    { body }
+                    { opponent
+                        ? (
+                            <>
+                                <div className="flex items-center gap-3">
+                                    { avatar }
+                                    <DialogTitle className="min-w-0 font-display text-title font-bold tracking-heading">{ title }</DialogTitle>
+                                </div>
+                                <DialogDescription role="status">{ description }</DialogDescription>
+                                { goToBoard }
+                            </>
+                        )
+                        : (
+                            <>
+                                <WaitDots />
+                                <div className="flex flex-col gap-2">
+                                    <DialogTitle className="font-display text-title font-bold tracking-heading">{ title }</DialogTitle>
+                                    <DialogDescription>{ description }</DialogDescription>
+                                </div>
+                                { waitingBody }
+                            </>
+                        ) }
                 </DialogContent>
                 <Backdrop />
             </Dialog>
@@ -149,32 +179,40 @@ const WaitingForOpponent: FC<{ code: string }> = ({ code }) => {
                 side="bottom"
                 showCloseButton={ false }
                 className="max-h-[80vh] gap-5 rounded-t-3xl px-5 pb-5 shadow-drawer"
-                onOpenAutoFocus={
-                    event => {
-                        event.preventDefault();
-                    }
-                }
-                onEscapeKeyDown={
-                    event => {
-                        event.preventDefault();
-                    }
-                }
-                onInteractOutside={
-                    event => {
-                        event.preventDefault();
-                    }
-                }
+                onOpenAutoFocus={ preventDefault }
+                onEscapeKeyDown={ preventDefault }
+                onInteractOutside={ preventDefault }
             >
                 <span
                     aria-hidden="true"
                     className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-border"
                 />
-                <WaitDots />
-                <div className="flex flex-col gap-2">
-                    <SheetTitle className="font-display text-logo font-extrabold tracking-heading">Waiting for an opponent</SheetTitle>
-                    <SheetDescription className="text-base">Share the invite link. The game starts as soon as your friend joins.</SheetDescription>
-                </div>
-                { body }
+                { opponent
+                    ? (
+                        <>
+                            <div className="flex items-center gap-3">
+                                { avatar }
+                                <SheetTitle className="min-w-0 font-display text-subtitle font-bold tracking-heading">{ title }</SheetTitle>
+                            </div>
+                            <SheetDescription
+                                role="status"
+                                className="text-base"
+                            >
+                                { description }
+                            </SheetDescription>
+                            { goToBoard }
+                        </>
+                    )
+                    : (
+                        <>
+                            <WaitDots />
+                            <div className="flex flex-col gap-2">
+                                <SheetTitle className="font-display text-subtitle font-bold tracking-heading">{ title }</SheetTitle>
+                                <SheetDescription className="text-base">{ description }</SheetDescription>
+                            </div>
+                            { waitingBody }
+                        </>
+                    ) }
             </SheetContent>
             <Backdrop />
         </Sheet>

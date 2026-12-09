@@ -13,7 +13,7 @@ export default defineSchema({
         circle: v.union(playerValidator, v.null()),
         cross: v.union(playerValidator, v.null()),
         result: v.union(resultValidator, v.null()),
-        // Номер раунду для finishRound; optional, бо ігри, створені до його появи, поля не мають
+        // Лишився від автоскидання раунду, якого більше нема: нові ігри поля не мають, старі ще можуть
         round: v.optional(v.number())
     }).index('by_code', [ 'code' ])
 });

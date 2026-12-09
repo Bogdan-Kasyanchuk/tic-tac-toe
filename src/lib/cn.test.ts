@@ -4,11 +4,11 @@ import cn from './cn';
 
 // Кеглі й інтервали з @theme у src/index.css: tailwind-merge має бачити в них розмір, а не колір
 test('a theme font size replaces the base size and keeps the colour', () => {
-    expect(cn('text-lg font-semibold text-foreground', 'text-dialog-title')).toBe('font-semibold text-foreground text-dialog-title');
+    expect(cn('text-base font-semibold text-foreground', 'text-title')).toBe('font-semibold text-foreground text-title');
 });
 
 test('every theme font size counts as a font size', () => {
-    for (const size of [ 'page-title', 'score', 'score-sm', 'dialog-title', 'logo', 'hero' ]) {
+    for (const size of [ 'display', 'title', 'subtitle' ]) {
         expect(cn('text-sm', `text-${ size }`)).toBe(`text-${ size }`);
     }
 });
@@ -19,7 +19,7 @@ test('theme line heights count as line heights', () => {
 });
 
 test('theme letter spacings count as letter spacings', () => {
-    for (const tracking of [ 'title', 'heading', 'label' ]) {
+    for (const tracking of [ 'title', 'heading', 'code' ]) {
         expect(cn('tracking-tight', `tracking-${ tracking }`)).toBe(`tracking-${ tracking }`);
     }
 });

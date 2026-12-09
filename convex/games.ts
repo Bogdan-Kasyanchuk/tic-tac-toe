@@ -1,16 +1,15 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
-import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { type MutationCtx, type QueryCtx, internalMutation, mutation, query } from './_generated/server';
+import { type MutationCtx, type QueryCtx, mutation, query } from './_generated/server';
 import {
     BOARD_SIZE,
     type Mark,
-    ROUND_END_DELAY_MS,
     emptyBoard,
     findWinLine,
     isBoardFull,
+    normalizeGameCode,
     otherMark
 } from './rules';
 import { markValidator } from './validators';
@@ -29,7 +28,7 @@ const requireUserId = async (ctx: QueryCtx | MutationCtx) => {
 
 const findGame = (ctx: QueryCtx, code: string) => ctx.db
     .query('games')
-    .withIndex('by_code', q => q.eq('code', code.trim()))
+    .withIndex('by_code', q => q.eq('code', normalizeGameCode(code)))
     .unique();
 
 const markOf = (game: Doc<'games'>, userId: Id<'users'>): Mark | null => {
@@ -70,14 +69,6 @@ const freshRound = () => ({
     result: null
 });
 
-// Кожен скид поля збільшує номер раунду, тож запланований finishRound від старого раунду нічого не робить
-const roundOf = (game: Doc<'games'>) => game.round ?? 0;
-
-const nextRound = (game: Doc<'games'>) => ({
-    ...freshRound(),
-    round: roundOf(game) + 1
-});
-
 export const enter = mutation({
     args: {
         code: v.string(),
@@ -85,7 +76,7 @@ export const enter = mutation({
     },
     handler: async (ctx, args) => {
         const userId = await requireUserId(ctx);
-        const code = args.code.trim();
+        const code = normalizeGameCode(args.code);
 
         if (!CODE_PATTERN.test(code)) {
             throw new ConvexError('Invalid game ID');
@@ -102,7 +93,6 @@ export const enter = mutation({
             await ctx.db.insert('games', {
                 code,
                 ...freshRound(),
-                round: 0,
                 circle: args.mark === 'circle' ? player : null,
                 cross: args.mark === 'cross' ? player : null
             });
@@ -177,6 +167,30 @@ export const get = query({
     }
 });
 
+// Вкладка Join у лобі: хто вже в грі і який знак дістанеться. Решту гри (поле, рахунок) не показуємо
+export const preview = query({
+    args: { code: v.string() },
+    handler: async (ctx, { code }) => {
+        const userId = await getAuthUserId(ctx);
+        const game = userId === null ? null : await findGame(ctx, code);
+
+        if (userId === null || !game) {
+            return null;
+        }
+
+        const mark = markOf(game, userId) ?? (game.circle === null ? 'circle' : game.cross === null ? 'cross' : null);
+
+        if (!mark) {
+            return null;
+        }
+
+        const host = game[ otherMark(mark) ];
+        const user = host ? await ctx.db.get('users', host.userId) : null;
+
+        return { mark, host: user?.name ?? '' };
+    }
+});
+
 export const makeMove = mutation({
     args: {
         code: v.string(),
@@ -214,14 +228,12 @@ export const makeMove = mutation({
                     ? { circle: { ...game.circle, score: game.circle.score + 1 } }
                     : { cross: { ...game.cross, score: game.cross.score + 1 } })
             });
-            await ctx.scheduler.runAfter(ROUND_END_DELAY_MS, internal.games.finishRound, { gameId: game._id, round: roundOf(game) });
 
             return null;
         }
 
         if (isBoardFull(board)) {
             await ctx.db.patch('games', game._id, { board, result: { kind: 'draw' } });
-            await ctx.scheduler.runAfter(ROUND_END_DELAY_MS, internal.games.finishRound, { gameId: game._id, round: roundOf(game) });
 
             return null;
         }
@@ -229,23 +241,6 @@ export const makeMove = mutation({
         await ctx.db.patch('games', game._id, { board, turn: otherMark(mark) });
 
         return null;
-    }
-});
-
-export const finishRound = internalMutation({
-    args: {
-        gameId: v.id('games'),
-        round: v.number()
-    },
-    handler: async (ctx, { gameId, round }) => {
-        const game = await ctx.db.get('games', gameId);
-
-        // Раунд уже скинули вручну (Clear/New/вихід) або гру видалили
-        if (!game || !game.result || roundOf(game) !== round) {
-            return;
-        }
-
-        await ctx.db.patch('games', gameId, nextRound(game));
     }
 });
 
@@ -258,7 +253,8 @@ export const clearBoard = mutation({
         const game = await requireGame(ctx, code);
 
         requireMark(game, userId);
-        await ctx.db.patch('games', game._id, nextRound(game));
+        // Restart round посеред гри й Next round після неї: поле чисте, рахунок лишається
+        await ctx.db.patch('games', game._id, freshRound());
 
         return null;
     }
@@ -272,7 +268,7 @@ export const newSession = mutation({
 
         requireMark(game, userId);
         await ctx.db.patch('games', game._id, {
-            ...nextRound(game),
+            ...freshRound(),
             circle: resetScore(game.circle),
             cross: resetScore(game.cross)
         });
@@ -299,7 +295,7 @@ export const leave = mutation({
         }
 
         await ctx.db.patch('games', game._id, {
-            ...nextRound(game),
+            ...freshRound(),
             circle: mark === 'circle' ? null : resetScore(game.circle),
             cross: mark === 'cross' ? null : resetScore(game.cross)
         });

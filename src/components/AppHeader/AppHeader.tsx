@@ -42,7 +42,7 @@ const AppHeader: FC = () => {
             <div className="flex h-full items-center justify-between gap-4 px-5">
                 <Link
                     to="/"
-                    aria-label="Tic·Tac·Toe home"
+                    aria-label="Tic-Tac-Toe home"
                     onClick={
                         event => {
                             if (gameCode) {

@@ -106,6 +106,45 @@ describe('enter', () => {
         await expect(carol.client.mutation(api.games.enter, { code: CODE }))
             .rejects.toThrow('Maximum number of players');
     });
+
+    test('finds a short ID typed in lower case, without the dash', async () => {
+        const t = setup();
+        const alice = await asUser(t, 'Alice');
+        const bob = await asUser(t, 'Bob');
+
+        await alice.client.mutation(api.games.enter, { code: 'KQ7-M4P', mark: 'circle' });
+
+        expect(await bob.client.mutation(api.games.enter, { code: ' kq7m4p ' })).toBe('joined');
+        expect((await bob.client.query(api.games.get, { code: 'kq7-m4p' }))?.code).toBe('KQ7-M4P');
+    });
+});
+
+describe('preview', () => {
+    test('tells a visitor which mark is free and who took the other one', async () => {
+        const t = setup();
+        const alice = await asUser(t, 'Alice Kim');
+        const bob = await asUser(t, 'Bob');
+
+        await alice.client.mutation(api.games.enter, { code: 'KQ7-M4P', mark: 'circle' });
+
+        expect(await bob.client.query(api.games.preview, { code: 'kq7m4p' })).toEqual({ mark: 'cross', host: 'Alice Kim' });
+    });
+
+    test('shows a player the mark they already hold', async () => {
+        const { alice, bob } = await startGame();
+
+        expect(await alice.client.query(api.games.preview, { code: CODE })).toEqual({ mark: 'circle', host: 'Bob' });
+        expect(await bob.client.query(api.games.preview, { code: CODE })).toEqual({ mark: 'cross', host: 'Alice' });
+    });
+
+    test('says nothing to anonymous visitors, about unknown codes or about a full game', async () => {
+        const { t } = await startGame();
+        const carol = await asUser(t, 'Carol');
+
+        expect(await t.query(api.games.preview, { code: CODE })).toBeNull();
+        expect(await carol.client.query(api.games.preview, { code: 'missing' })).toBeNull();
+        expect(await carol.client.query(api.games.preview, { code: CODE })).toBeNull();
+    });
 });
 
 describe('get', () => {
@@ -162,7 +201,8 @@ describe('makeMove', () => {
         expect(state?.result).toBeNull();
     });
 
-    test('ends the round on a win and resets the board after the delay', async () => {
+    // Раунд сам не скидається: поле з закресленим рядом стоїть, доки хтось не натисне Next round чи Restart round
+    test('ends the round on a win and keeps the board until a restart', async () => {
         vi.useFakeTimers();
 
         const game = await startGame();
@@ -178,12 +218,7 @@ describe('makeMove', () => {
 
         await game.t.finishAllScheduledFunctions(vi.runAllTimers);
 
-        const next = await game.alice.client.query(api.games.get, { code: CODE });
-
-        expect(next?.board).toEqual(emptyBoard());
-        expect(next?.result).toBeNull();
-        expect(next?.turn).toBe('circle');
-        expect(next?.circle?.score).toBe(1);
+        expect(await game.alice.client.query(api.games.get, { code: CODE })).toEqual(won);
     });
 
     test('ends the round on a draw without scoring', async () => {
@@ -201,7 +236,7 @@ describe('makeMove', () => {
 
         await game.t.finishAllScheduledFunctions(vi.runAllTimers);
 
-        expect((await game.alice.client.query(api.games.get, { code: CODE }))?.board).toEqual(emptyBoard());
+        expect(await game.alice.client.query(api.games.get, { code: CODE })).toEqual(drawn);
     });
 });
 
@@ -217,41 +252,6 @@ describe('clearBoard and newSession', () => {
         expect(state?.board).toEqual(emptyBoard());
         expect(state?.result).toBeNull();
         expect(state?.circle?.score).toBe(1);
-    });
-
-    // Review Focus 2: Clear у вікні 1.5 с після перемоги
-    test('the scheduled reset does not wipe a round started after Clear', async () => {
-        vi.useFakeTimers();
-
-        const game = await startGame();
-
-        await play(game, [ 0, 3, 1, 4, 2 ]);
-        await game.alice.client.mutation(api.games.clearBoard, { code: CODE });
-        await play(game, [ 4 ]);
-        await game.t.finishAllScheduledFunctions(vi.runAllTimers);
-
-        expect((await game.alice.client.query(api.games.get, { code: CODE }))?.board[ 4 ]).toBe('circle');
-    });
-
-    // Відкладена дрібниця №1: скид від першої перемоги не має завершити наступний раунд раніше часу
-    test('a stale scheduled reset does not cut short a round that ended after Clear', async () => {
-        vi.useFakeTimers();
-
-        const game = await startGame();
-
-        await play(game, [ 0, 3, 1, 4, 2 ]);
-        vi.advanceTimersByTime(1000);
-        await game.alice.client.mutation(api.games.clearBoard, { code: CODE });
-        await play(game, [ 0, 3, 1, 4, 2 ]);
-
-        // Скид першого раунду (на 1500 мс) уже настав, другого (на 2500 мс) — ще ні
-        vi.advanceTimersByTime(600);
-        await game.t.finishInProgressScheduledFunctions();
-
-        const state = await game.alice.client.query(api.games.get, { code: CODE });
-
-        expect(state?.result).toEqual({ kind: 'win', mark: 'circle', line: 'horizontal', cells: [ 0, 1, 2 ] });
-        expect(state?.circle?.score).toBe(2);
     });
 
     test('new session resets the scores', async () => {

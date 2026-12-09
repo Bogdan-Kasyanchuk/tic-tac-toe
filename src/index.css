@@ -42,8 +42,9 @@
     --border-hover: #3a4080;
     --option-hover: #4a5199;
     --label: #d6d9f5;
+    /* Плейсхолдер полів — subtle; disabled — текст вимкнених кнопок і полів */
     --subtle: #8086b3;
-    --placeholder: #6b7099;
+    --disabled: #6b7099;
     --link: #a9bcff;
     --link-hover: #d3ddff;
     --circle: #6c8cff;
@@ -61,35 +62,27 @@
     --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
     --font-display: 'Bricolage Grotesque Variable', 'Geist Variable', sans-serif;
 
-    /* Кеглі канвасу, яких немає в Tailwind: заголовок сторінки й форми входу 42, рахунок 34 (на телефоні 28),
-       заголовок діалогу 32, логотип, «How it works» і шторка очікування 26 */
-    --text-page-title: 2.625rem;
-    --text-score: 2.125rem;
-    --text-score-sm: 1.75rem;
-    --text-dialog-title: 2rem;
-    --text-logo: 1.625rem;
-    /* Заголовок панелі входу: 42 на 768, плавно росте до 52 на 1024 і далі не змінюється */
-    --text-hero: clamp(2.625rem, 0.75rem + 3.90625vw, 3.25rem);
+    /* Шкала кеглів канвасу: 12 · 14 · 16 · 20 · 26 · 34 · 44. Перші чотири — xs, sm, base, xl з Tailwind, решта — тут:
+       44 — панель входу й заголовки сторінок; 34 — заголовки на телефоні, діалоги, рахунок; 26 — логотип, заголовки карток,
+       рахунок на телефоні */
+    --text-display: 2.75rem;
+    --text-title: 2.125rem;
+    --text-subtitle: 1.625rem;
 
     /* Міжрядковий інтервал канвасу: текст 1.35, заголовки h1–h4 — 1.2. Кеглі Tailwind свого line-height не задають,
        тож інтервал успадковується від body чи заголовка, а не прив'язаний до розміру */
     --leading-body: 1.35;
     --leading-heading: 1.2;
 
-    /* Трекінг канвасу: великі заголовки 800 — -0.03em, заголовки форм і діалогів — -0.02em, написи капітелями — 0.08em */
+    /* Трекінг канвасу: великі заголовки 800 — -0.03em, заголовки форм і діалогів — -0.02em, ID гри моноширинним — 0.08em */
     --tracking-title: -0.03em;
     --tracking-heading: -0.02em;
-    --tracking-label: 0.08em;
+    --tracking-code: 0.08em;
 
     --text-xs--line-height: initial;
     --text-sm--line-height: initial;
     --text-base--line-height: initial;
-    --text-lg--line-height: initial;
     --text-xl--line-height: initial;
-    --text-2xl--line-height: initial;
-    --text-3xl--line-height: initial;
-    --text-4xl--line-height: initial;
-    --text-5xl--line-height: initial;
 
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
@@ -133,7 +126,7 @@
     --color-option-hover: var(--option-hover);
     --color-label: var(--label);
     --color-subtle: var(--subtle);
-    --color-placeholder: var(--placeholder);
+    --color-disabled: var(--disabled);
     --color-link: var(--link);
     --color-link-hover: var(--link-hover);
     --color-circle: var(--circle);
@@ -168,9 +161,39 @@
     }
 }
 
+/* Єдиний поставлений момент канвасу: знак вимальовується, виграшний ряд закреслюється. Лінії мають pathLength="1"
+   і stroke-dasharray="1", тож один кадр підходить і колу, і хрестику, і закресленню. Без анімації (motion-reduce)
+   зсув лишається 0 і лінія видна одразу */
+@keyframes draw {
+    from {
+        stroke-dashoffset: 1;
+    }
+
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+/* Рахунок переможця підстрибує */
+@keyframes bump {
+    30% {
+        transform: scale(1.35);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+
 @theme {
     --animate-wait-dot: wait-dot 1.4s ease-in-out infinite;
     --animate-wait-pulse: wait-pulse 1.4s ease-in-out infinite;
+    /* Коло 0.32 с; хрестик — дві риски по 0.16 с, друга через 0.14 с; закреслення 0.45 с через 0.1 с. both тримає лінію
+       схованою, поки анімація чекає на затримку */
+    --animate-draw-circle: draw 0.32s ease-out both;
+    --animate-draw-cross: draw 0.16s ease-out both;
+    --animate-strike: draw 0.45s 0.1s ease-out both;
+    --animate-bump: bump 0.6s ease-out;
 }
 
 @layer base {

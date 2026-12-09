@@ -31,7 +31,7 @@ const Logo: FC<{ className?: string }> = ({ className }) => (
                 className="stroke-cross"
             />
         </svg>
-        <span className="font-display text-logo leading-none font-bold text-foreground">Tic·Tac·Toe</span>
+        <span className="font-display text-subtitle leading-none font-bold text-foreground">Tic-Tac-Toe</span>
     </span>
 );
 

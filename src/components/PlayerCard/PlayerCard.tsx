@@ -10,14 +10,16 @@ type PlayerCardProps = {
     mark: Mark,
     player: PlayerView | null,
     isMe: boolean,
-    active: boolean
+    active: boolean,
+    // Гравець щойно виграв раунд: рахунок підстрибує
+    scored: boolean
 };
 
-// Висота картки фіксована (60 на телефоні, 80 на десктопі): довге ім'я обрізається трьома крапками, YOU і рахунок не стискаються
+// Висота картки фіксована (60 на телефоні, 80 на десктопі): довге ім'я обрізається трьома крапками, бейдж You і рахунок не стискаються
 const CARD = 'flex h-15 min-w-0 items-center gap-3 rounded-2xl border-2 px-3';
 const CARD_MD = 'md:h-20 md:gap-4 md:px-4';
 
-const PlayerCard: FC<PlayerCardProps> = ({ mark, player, isMe, active }) => {
+const PlayerCard: FC<PlayerCardProps> = ({ mark, player, isMe, active, scored }) => {
     if (!player) {
         return (
             <div
@@ -104,7 +106,7 @@ const PlayerCard: FC<PlayerCardProps> = ({ mark, player, isMe, active }) => {
                     >
                         { player.name }
                     </span>
-                    { isMe && <span className="shrink-0 rounded-sm bg-secondary px-2 py-1 text-xs font-semibold text-muted-foreground">YOU</span> }
+                    { isMe && <span className="shrink-0 rounded-sm bg-secondary px-2 py-1 text-xs font-semibold text-muted-foreground">You</span> }
                 </span>
                 <span className="flex items-center gap-2 text-sm text-muted-foreground">
                     <MarkIcon
@@ -116,15 +118,15 @@ const PlayerCard: FC<PlayerCardProps> = ({ mark, player, isMe, active }) => {
                 </span>
             </span>
             <span
-                aria-label="Score"
                 className={
                     cn([
-                        'shrink-0 font-display text-score-sm font-bold',
-                        'md:text-score'
+                        'shrink-0 font-display text-subtitle font-bold',
+                        'md:text-title'
                     ])
                 }
             >
-                { player.score }
+                <span className="sr-only">Score: </span>
+                <span className={ cn('inline-block', { 'animate-bump motion-reduce:animate-none': scored }) }>{ player.score }</span>
             </span>
         </div>
     );
