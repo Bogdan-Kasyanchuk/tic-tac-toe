@@ -48,8 +48,8 @@ test('opens the share sheet when the browser can share', async () => {
     await shareInvite('g1');
 
     expect(share).toHaveBeenCalledWith({
-        title: 'Tic·Tac·Toe',
-        text: 'Join my game of Tic·Tac·Toe',
+        title: 'Tic-Tac-Toe',
+        text: 'Join my game of Tic-Tac-Toe',
         url: `${ window.location.origin }/game/g1`
     });
     expect(writeText).not.toHaveBeenCalled();
@@ -63,4 +63,25 @@ test('stays quiet when the person closes the share sheet', async () => {
 
     expect(writeText).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
+});
+
+// Кнопка в діалозі очікування перемикається на «Link copied. Copy again» лише тоді, коли лінк справді пішов
+test('tells whether the invite link went out', async () => {
+    writeText.mockResolvedValue(undefined);
+    setNavigator(undefined);
+
+    expect(await copyInvite('g1')).toBe(true);
+    expect(await shareInvite('g1')).toBe(true);
+
+    writeText.mockRejectedValue(new Error('denied'));
+
+    expect(await copyInvite('g1')).toBe(false);
+
+    setNavigator(vi.fn().mockResolvedValue(undefined));
+
+    expect(await shareInvite('g1')).toBe(true);
+
+    setNavigator(vi.fn().mockRejectedValue(new DOMException('cancelled', 'AbortError')));
+
+    expect(await shareInvite('g1')).toBe(false);
 });

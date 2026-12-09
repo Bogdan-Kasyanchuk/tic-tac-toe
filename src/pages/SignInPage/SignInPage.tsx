@@ -46,9 +46,9 @@ const SignInPage: FC = () => {
     return (
         <AuthSplitLayout
             hero="diagonal"
-            headline={ <>Three in a row.<br />Two players.<br />One game ID.</> }
-            lead="Create a game, send the ID to a friend and play in real time from any device."
-            footnote="No installs. Moves sync instantly."
+            headline="Play a friend in real time"
+            lead="Create a game, send your friend the short ID and take turns from any browser."
+            footnote="Nothing to install. Works on phone and desktop."
         >
             <div
                 className={
@@ -61,8 +61,8 @@ const SignInPage: FC = () => {
                 <h2
                     className={
                         cn([
-                            'font-display text-4xl font-bold tracking-heading',
-                            'md:text-page-title'
+                            'font-display text-title font-bold tracking-heading',
+                            'md:text-display'
                         ])
                     }
                 >

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from 'convex/react';
 import { Plus, RotateCcw } from 'lucide-react';
-import { type FC, useEffect, useRef } from 'react';
+import { type FC, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -14,6 +14,7 @@ import cn from '@/lib/cn';
 import errorMessage from '@/lib/errorMessage';
 import { gameStatus } from '@/lib/gameStatus';
 import { api } from '@convex/_generated/api';
+import { otherMark } from '@convex/rules';
 
 // Один id на всі toast-и входу: у dev StrictMode викликає enter двічі, і toast оновлюється, а не дублюється
 const ENTER_TOAST = 'game-enter';
@@ -32,6 +33,14 @@ const GamePage: FC = () => {
     const clearBoard = useMutation(api.games.clearBoard);
     const newSession = useMutation(api.games.newSession);
     const isMoving = useRef(false);
+    // Гравець сидів сам: коли суперник зайде, діалог очікування не зникає, а показує «… joined», доки гравець не перейде до поля.
+    // Хто зайшов у вже повну гру, діалогу не бачить. Стан виводиться під час рендеру, щоб між «чекаємо» і «joined» не блимнуло поле
+    const [ waitedAlone, setWaitedAlone ] = useState(false);
+    const alone = Boolean(game && (!game.circle || !game.cross));
+
+    if (alone && !waitedAlone) {
+        setWaitedAlone(true);
+    }
 
     const markParam = searchParams.get('mark');
     const mark = markParam === 'circle' || markParam === 'cross' ? markParam : undefined;
@@ -98,13 +107,31 @@ const GamePage: FC = () => {
 
     const status = gameStatus(game);
     const ready = Boolean(game.circle && game.cross);
+    const opponent = game[ otherMark(game.me) ];
+    const showBoard = ready && !waitedAlone;
+    const winner = game.result?.kind === 'win' ? game.result.mark : null;
+
+    const restartRound = () => {
+        clearBoard({ code: gameId }).catch(onError);
+    };
 
     return (
         <>
-            { (!game.circle || !game.cross) && <WaitingForOpponent code={ game.code } /> }
+            { !showBoard && (
+                <WaitingForOpponent
+                    code={ game.code }
+                    me={ game.me }
+                    opponent={ ready ? opponent : null }
+                    onGoToBoard={
+                        () => {
+                            setWaitedAlone(false);
+                        }
+                    }
+                />
+            ) }
             { /* Діалог очікування немодальний, щоб працювала шапка, тож клавіатуру й мишу від сторінки під ним відсікає inert */ }
             <div
-                inert={ !ready }
+                inert={ !showBoard }
                 className={
                     cn([
                         'grid w-full grow grid-rows-[auto_auto_1fr] gap-7',
@@ -124,12 +151,12 @@ const GamePage: FC = () => {
                     <h2
                         className={
                             cn([
-                                'mb-3 text-2xl font-medium tracking-label text-muted-foreground uppercase',
+                                'mb-1 font-semibold text-muted-foreground',
                                 'max-md:hidden'
                             ])
                         }
                     >
-                        Session score
+                        Score
                     </h2>
                     { ([ 'circle', 'cross' ] as const).map(mark => (
                         <PlayerCard
@@ -137,7 +164,8 @@ const GamePage: FC = () => {
                             mark={ mark }
                             player={ game[ mark ] }
                             isMe={ mark === game.me }
-                            active={ game.result?.kind === 'win' ? game.result.mark === mark : ready && !game.result && game.turn === mark }
+                            active={ winner ? winner === mark : ready && !game.result && game.turn === mark }
+                            scored={ winner === mark }
                         />
                     )) }
                 </section>
@@ -150,30 +178,30 @@ const GamePage: FC = () => {
                         ])
                     }
                 >
-                    <TurnStatus status={ status } />
+                    <TurnStatus
+                        status={ status }
+                        onNextRound={ game.result ? restartRound : undefined }
+                    />
                     <Board
                         game={ game }
                         onSelect={ onSelect }
                     />
                 </section>
+                { /* На телефоні кнопки притиснуті до низу екрана, на десктопі стоять під картками */ }
                 <section
                     className={
                         cn([
-                            'grid grid-cols-2 gap-3 self-start',
-                            'md:col-start-2 md:row-start-2 md:mt-3'
+                            'grid grid-cols-2 gap-3 self-end',
+                            'md:col-start-2 md:row-start-2 md:mt-3 md:self-start'
                         ])
                     }
                 >
                     <Button
                         variant="secondary"
-                        onClick={
-                            () => {
-                                clearBoard({ code: gameId }).catch(onError);
-                            }
-                        }
+                        onClick={ restartRound }
                     >
                         <RotateCcw className="size-4" />
-                        Clear board
+                        Restart round
                     </Button>
                     <Button
                         variant="secondary"
@@ -184,18 +212,8 @@ const GamePage: FC = () => {
                         }
                     >
                         <Plus className="size-4" />
-                        New session
+                        Reset score
                     </Button>
-                    <p
-                        className={
-                            cn([
-                                'col-span-2 text-sm text-muted-foreground',
-                                'max-md:hidden'
-                            ])
-                        }
-                    >
-                        Clear board keeps the score. New session resets it to 0 : 0.
-                    </p>
                 </section>
             </div>
         </>

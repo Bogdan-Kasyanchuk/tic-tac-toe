@@ -101,7 +101,7 @@ test('asks before leaving the game through the logo', async () => {
 
     renderAt('/game/g1');
 
-    await user.click(screen.getByRole('link', { name: 'Tic·Tac·Toe home' }));
+    await user.click(screen.getByRole('link', { name: 'Tic-Tac-Toe home' }));
 
     const dialog = await screen.findByRole('alertdialog');
 
@@ -123,6 +123,7 @@ test('the phone menu offers to share the invite link', async () => {
 
     expect(await screen.findByRole('button', { name: /Share invite link/ })).toBeTruthy();
     expect(screen.getByText('g1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy game ID' })).toBeNull();
     expect(screen.getByText('Alice Smith')).toBeTruthy();
 });
 
@@ -165,8 +166,8 @@ test('the desktop menu shows only the email on top', async () => {
     expect(within(menu).queryByText('AS')).toBeNull();
 });
 
-// Як на мобільному: поле з ID — просто текст, копіює лише кнопка поруч, і меню після копіювання не закривається
-test('in the desktop menu only the copy button copies the game ID', async () => {
+// Оновлений канвас: ID у меню лише для читання вголос, власної кнопки копіювання в нього нема — копіюють лінк
+test('the desktop menu shows the game ID without a copy button', async () => {
     mockViewport(true);
 
     const user = userEvent.setup();
@@ -178,8 +179,21 @@ test('in the desktop menu only the copy button copies the game ID', async () => 
     const menu = await screen.findByRole('menu');
 
     expect(within(menu).getByText('g1').closest('[role="menuitem"]')).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: 'Copy game ID' })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'Copy invite link' })).toBeTruthy();
+});
 
-    await user.click(within(menu).getByRole('menuitem', { name: 'Copy game ID' }));
+// Sign out більше не червоний: виходу з гри однаково передує діалог-підтвердження
+test('sign out in the desktop menu is a plain item', async () => {
+    mockViewport(true);
 
-    expect(screen.getByRole('menu')).toBeTruthy();
+    const user = userEvent.setup();
+
+    renderAt('/game/g1');
+
+    await user.click(screen.getByRole('button', { name: /Alice Smith/ }));
+
+    const menu = await screen.findByRole('menu');
+
+    expect(within(menu).getByRole('menuitem', { name: 'Sign out' }).getAttribute('data-variant')).toBe('default');
 });

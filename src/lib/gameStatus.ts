@@ -2,8 +2,6 @@ import { firstName } from '@/lib/initials';
 import type { GameView } from '@/types/game';
 import { otherMark } from '@convex/rules';
 
-const NEXT_ROUND = 'Next round starts in a moment';
-
 export type GameStatus = {
     text: string,
     hint: string | null,
@@ -24,14 +22,15 @@ export const gameStatus = (game: GameView): GameStatus => {
     if (game.result?.kind === 'win') {
         return {
             text: game.result.mark === game.me ? 'You take the round' : `${ opponent } takes the round`,
-            hint: NEXT_ROUND,
+            // Після раунду під бейджем кнопка Next round, а не підказка
+            hint: null,
             tone: game.result.mark,
             waiting: false
         };
     }
 
     if (game.result?.kind === 'draw') {
-        return { text: 'Draw. Nobody takes this one', hint: NEXT_ROUND, tone: 'muted', waiting: false };
+        return { text: 'Draw', hint: null, tone: 'muted', waiting: false };
     }
 
     if (game.turn === game.me) {

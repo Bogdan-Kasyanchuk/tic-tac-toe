@@ -56,8 +56,8 @@ test('a game link survives sign-up', async ({ page }) => {
     await expect(page.getByText('Waiting for an opponent')).toBeVisible();
 });
 
-// Від 768 до 1024 панель вузька: відступи 40, а заголовок плавно росте від 42 до 52, щоб не рвати рядки
-test('the sign-in panel scales between tablet and desktop', async ({ page }) => {
+// Від 768 до 1024 панель вузька: відступи 40, далі 60; заголовок — 44 на будь-якій ширині
+test('the sign-in panel widens its padding from 1024 and keeps a 44 headline', async ({ page }) => {
     test.skip(isPhone(), 'панелі на телефоні немає');
 
     const heading = page.getByRole('heading', { level: 1 });
@@ -70,8 +70,8 @@ test('the sign-in panel scales between tablet and desktop', async ({ page }) => 
 
     await page.goto('/login');
 
-    await check(768, '42px', '40px');
-    await check(896, '47px', '40px');
-    await check(1024, '52px', '60px');
-    await check(1280, '52px', '60px');
+    await check(768, '44px', '40px');
+    await check(896, '44px', '40px');
+    await check(1024, '44px', '60px');
+    await check(1280, '44px', '60px');
 });

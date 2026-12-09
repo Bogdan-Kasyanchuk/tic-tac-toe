@@ -1,12 +1,12 @@
 import { useQuery } from 'convex/react';
 import { ArrowRight, ClipboardPaste, RefreshCw } from 'lucide-react';
-import { nanoid } from 'nanoid';
 import { type FC, type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
 import CopyButton from '@/components/CopyButton';
 import FieldError from '@/components/FieldError';
+import GameCode from '@/components/GameCode';
 import MarkIcon from '@/components/MarkIcon';
 import MarkPicker from '@/components/MarkPicker';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import useMediaQuery, { DESKTOP } from '@/hooks/useMediaQuery';
 import cn from '@/lib/cn';
 import { firstName } from '@/lib/initials';
 import { api } from '@convex/_generated/api';
-import type { Mark } from '@convex/rules';
+import { type Mark, generateGameCode, normalizeGameCode } from '@convex/rules';
 
 type GameType = 'new' | 'join';
 
@@ -25,13 +25,31 @@ const STEPS: Record<GameType, string[]> = {
     new: [
         'Pick your mark and create a game.',
         'Send the game ID or invite link to a friend.',
-        'Play live. The score keeps counting until you start a new session.'
+        'Play live. The score keeps counting until someone resets it.'
     ],
     join: [
         'Paste the game ID, or open the invite link.',
         'You take the mark your friend left free.',
-        'Play live. The score keeps counting until you start a new session.'
+        'Play live. The score keeps counting until someone resets it.'
     ]
+};
+
+const markName = (mark: Mark) => (mark === 'circle' ? 'Circle' : 'Cross');
+
+// Підказка вкладки Join: поки ID не введено або гру не знайдено — загальна, а з ID — мій знак і хто ходить першим (коло завжди перше)
+const joinNote = (preview: { mark: Mark, host: string } | null | undefined) => {
+    if (!preview) {
+        return { mark: 'cross' as const, title: 'You get the mark your friend didn’t pick', text: 'It shows here once the ID is in. Circle always moves first.' };
+    }
+
+    const host = firstName(preview.host);
+    const hostMark = preview.mark === 'circle' ? 'cross' : 'circle';
+
+    return {
+        mark: preview.mark,
+        title: `You play as ${ markName(preview.mark) }`,
+        text: `${ host } picked ${ markName(hostMark) }, so ${ preview.mark === 'circle' ? 'you move' : `${ host } moves` } first.`
+    };
 };
 
 const HomePage: FC = () => {
@@ -41,14 +59,15 @@ const HomePage: FC = () => {
     const [ type, setType ] = useState<GameType>('new');
     const [ mark, setMark ] = useState<Mark>('circle');
     // У кожної вкладки свій ID: введений на Join ніколи не стає ID нової гри
-    const [ newCode, setNewCode ] = useState(() => nanoid());
+    const [ newCode, setNewCode ] = useState(generateGameCode);
     const [ joinCode, setJoinCode ] = useState('');
     const [ joinError, setJoinError ] = useState<string | null>(null);
+    const code = normalizeGameCode(joinCode);
+    const preview = useQuery(api.games.preview, code ? { code } : 'skip');
+    const note = joinNote(preview);
 
     const onJoin = (event: FormEvent) => {
         event.preventDefault();
-
-        const code = joinCode.trim();
 
         if (!code) {
             setJoinError('Enter the game ID');
@@ -81,8 +100,8 @@ const HomePage: FC = () => {
                 <h1
                     className={
                         cn([
-                            'font-display text-4xl font-extrabold tracking-title',
-                            'md:text-page-title'
+                            'font-display text-title font-extrabold tracking-title',
+                            'md:text-display'
                         ])
                     }
                 >
@@ -92,7 +111,7 @@ const HomePage: FC = () => {
                     className={
                         cn([
                             'text-muted-foreground',
-                            'md:text-lg'
+                            'md:text-xl'
                         ])
                     }
                 >
@@ -136,19 +155,17 @@ const HomePage: FC = () => {
                             >
                                 <span className="text-sm leading-none font-medium text-label">Game ID</span>
                                 <div className="flex gap-2">
-                                    <p
-                                        title={ newCode }
-                                        className="h-12.5 min-w-0 flex-1 truncate rounded-lg border border-border bg-field px-4 font-mono text-lg leading-12 font-medium"
-                                    >
-                                        { newCode }
-                                    </p>
+                                    <GameCode
+                                        code={ newCode }
+                                        className="flex-1"
+                                    />
                                     <Button
                                         variant="secondary"
                                         size="icon"
                                         aria-label="Generate a new game ID"
                                         onClick={
                                             () => {
-                                                setNewCode(nanoid());
+                                                setNewCode(generateGameCode());
                                             }
                                         }
                                     >
@@ -207,7 +224,7 @@ const HomePage: FC = () => {
                                             autoComplete="off"
                                             spellCheck={ false }
                                             placeholder={ isDesktop ? 'Paste the ID your friend sent' : 'Paste the ID' }
-                                            className="font-mono font-medium"
+                                            className="font-mono font-medium tracking-code"
                                             aria-invalid={ joinError ? true : undefined }
                                             value={ joinCode }
                                             onChange={
@@ -235,18 +252,18 @@ const HomePage: FC = () => {
                                         ? <FieldError>{ joinError }</FieldError>
                                         : <p className="-mt-1 text-sm text-muted-foreground">Opened an invite link? The ID is filled in for you.</p> }
                                 </div>
-                                { /* Сервер сам віддає вільну позначку, тож «Cross» з канвасу тут не обіцяємо */ }
+                                { /* Знак віддає сервер: games.preview каже, який вільний і хто взяв другий */ }
                                 <div
                                     role="note"
                                     className="flex h-20 shrink-0 items-center gap-4 rounded-2xl border border-line bg-field px-4"
                                 >
                                     <MarkIcon
-                                        mark="cross"
+                                        mark={ note.mark }
                                         className="size-8 shrink-0"
                                     />
                                     <span className="flex flex-col gap-1">
-                                        <span className="font-semibold">You play as the free mark</span>
-                                        <span className="text-sm text-muted-foreground">Circle moves first.</span>
+                                        <span className="font-semibold">{ note.title }</span>
+                                        <span className="text-sm text-muted-foreground">{ note.text }</span>
                                     </span>
                                 </div>
                                 <Button
@@ -273,7 +290,7 @@ const HomePage: FC = () => {
                         ])
                     }
                 >
-                    <h2 className="font-display text-logo font-bold">How it works</h2>
+                    <h2 className="font-display text-subtitle font-bold">How it works</h2>
                     <ol className="flex flex-col gap-5">
                         { STEPS[ type ].map((step, index) => (
                             <li

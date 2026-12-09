@@ -1,12 +1,20 @@
 import type { FC } from 'react';
 
 import FadeSwitch from '@/components/FadeSwitch';
+import { Button } from '@/components/ui/button';
 import cn from '@/lib/cn';
 import type { GameStatus } from '@/lib/gameStatus';
 
 const DOT = 'size-1.5 animate-wait-dot rounded-full motion-reduce:animate-none motion-reduce:opacity-70';
 
-const TurnStatus: FC<{ status: GameStatus }> = ({ status }) => {
+type TurnStatusProps = {
+    status: GameStatus,
+    // Раунд закінчився: під бейджем замість підказки кнопка, бо сам раунд не скидається
+    onNextRound?: () => void
+};
+
+// Висота блоку — 92 (бейдж 40, проміжок 8, кнопка 44), щоб поле не стрибало, коли підказка змінюється кнопкою
+const TurnStatus: FC<TurnStatusProps> = ({ status, onNextRound }) => {
     const color = {
         'bg-circle': status.tone === 'circle',
         'bg-cross': status.tone === 'cross',
@@ -15,7 +23,7 @@ const TurnStatus: FC<{ status: GameStatus }> = ({ status }) => {
 
     return (
         <FadeSwitch switchKey={ status.text }>
-            <div className="flex min-h-16.75 flex-col items-center gap-2">
+            <div className="flex min-h-23 flex-col items-center gap-2">
                 <p
                     role="status"
                     className={
@@ -43,7 +51,15 @@ const TurnStatus: FC<{ status: GameStatus }> = ({ status }) => {
                         )) }
                     { status.text }
                 </p>
-                { status.hint && <p className="text-center text-sm text-muted-foreground">{ status.hint }</p> }
+                { onNextRound && (
+                    <Button
+                        className="h-11 px-6"
+                        onClick={ onNextRound }
+                    >
+                        Next round
+                    </Button>
+                ) }
+                { !onNextRound && status.hint && <p className="text-center text-sm text-muted-foreground">{ status.hint }</p> }
             </div>
         </FadeSwitch>
     );

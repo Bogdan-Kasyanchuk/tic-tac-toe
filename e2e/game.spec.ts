@@ -14,11 +14,20 @@ test('two players join through the lobby, win a round, draw one and leave', asyn
 
     const code = decodeURIComponent(new URL(page.url()).pathname.split('/').pop() ?? '');
 
+    expect(code).toMatch(/^[A-Z2-9]{3}-[A-Z2-9]{3}$/);
+
+    // ID набирають з голосу: малими літерами й без дефіса він теж знаходиться
     await bob.getByRole('tab', { name: 'Join a game' }).click();
-    await bob.getByLabel('Game ID').fill(code);
+    await bob.getByLabel('Game ID').fill(code.toLowerCase().replace('-', ''));
+    await expect(bob.getByText('You play as Cross')).toBeVisible();
     await bob.getByRole('button', { name: /Join game/ }).click();
 
-    await expect(page.getByText('Waiting for an opponent')).toBeHidden();
+    // Alice бачить, хто зайшов, і сама переходить до поля
+    const joined = page.getByRole('dialog', { name: /joined$/ });
+
+    await expect(joined.getByText('You play Circle, so you move first.')).toBeVisible();
+    await joined.getByRole('button', { name: 'Go to the board' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByText('Your turn')).toBeVisible();
     await expect(bob.getByText('Alice\'s turn')).toBeVisible();
     await expect(cell(bob, 2, 2)).toBeDisabled();
@@ -32,9 +41,10 @@ test('two players join through the lobby, win a round, draw one and leave', asyn
 
     await expect(page.getByText('You take the round')).toBeVisible();
     await expect(bob.getByText('Alice takes the round')).toBeVisible();
-    await expect(cell(page, 1, 1)).toHaveAttribute('data-win', 'circle');
+    await expect(cell(page, 1, 1)).toHaveAccessibleName(/winning row$/);
 
-    // Після паузи поле очищається, і нолик знову ходить першим
+    // Раунд сам не скидається: поле чисте лише після Next round, і нолик знову ходить першим
+    await bob.getByRole('button', { name: 'Next round' }).click();
     await expect(cell(page, 1, 1)).toHaveAccessibleName(/empty$/);
     await expect(page.getByText('Your turn')).toBeVisible();
 
@@ -46,7 +56,8 @@ test('two players join through the lobby, win a round, draw one and leave', asyn
         await cell(player, row, column).click();
     }
 
-    await expect(page.getByText('Draw. Nobody takes this one')).toBeVisible();
+    await expect(page.getByRole('status').getByText('Draw', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next round' })).toBeVisible();
 
     // Bob іде в лобі — у Alice знову очікування суперника
     await chooseMenuItem(bob, 'Bob', 'Back to lobby');
@@ -81,7 +92,7 @@ test('the header works while waiting for an opponent', async ({ page }) => {
     await expect(page.getByText('New game', { exact: true })).toBeHidden();
 
     // Логотип питає підтвердження; після «Stay» діалог очікування знову клікається
-    await page.getByRole('link', { name: 'Tic·Tac·Toe home' }).click();
+    await page.getByRole('link', { name: 'Tic-Tac-Toe home' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stay' }).click();
     await expect(page.getByRole('alertdialog')).toBeHidden();
 

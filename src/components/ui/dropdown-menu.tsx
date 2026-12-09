@@ -86,7 +86,7 @@ function DropdownMenuItem({
             data-variant={ variant }
             className={
                 cn(
-                    'relative flex min-h-12.5 cursor-pointer items-center gap-3 rounded-md px-3 text-lg outline-hidden select-none focus:bg-accent focus:text-accent-foreground active:bg-border data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-danger data-[variant=destructive]:focus:bg-danger-bg data-[variant=destructive]:focus:text-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4.5 [&_svg:not([class*=text-])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-danger!',
+                    'relative flex min-h-12.5 cursor-pointer items-center gap-3 rounded-md px-3 text-base outline-hidden select-none focus:bg-accent focus:text-accent-foreground active:bg-border data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[inset]:pl-8 data-[variant=destructive]:text-danger data-[variant=destructive]:focus:bg-danger-bg data-[variant=destructive]:focus:text-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*=size-])]:size-4.5 [&_svg:not([class*=text-])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-danger!',
                     className
                 )
             }

@@ -1,14 +1,14 @@
 import { type ClassValue, clsx } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
 
-// Власні кеглі, інтервали, трекінг і тіні з @theme у src/index.css. Без цього tailwind-merge приймає `text-score` за колір:
+// Власні кеглі, інтервали, трекінг і тіні з @theme у src/index.css. Без цього tailwind-merge приймає `text-title` за колір:
 // лишає поруч `text-lg` і викидає `text-foreground`. Новий --text-*, --leading-*, --tracking-* чи --shadow-* у темі — додати сюди
 const twMerge = extendTailwindMerge({
     extend: {
         theme: {
-            text: [ 'page-title', 'score', 'score-sm', 'dialog-title', 'logo', 'hero' ],
+            text: [ 'display', 'title', 'subtitle' ],
             leading: [ 'body', 'heading' ],
-            tracking: [ 'title', 'heading', 'label' ],
+            tracking: [ 'title', 'heading', 'code' ],
             shadow: [ 'menu', 'dialog', 'drawer' ]
         }
     }

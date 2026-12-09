@@ -35,7 +35,8 @@ test('a round I won', () => {
     const game: GameView = { ...GAME, result: { kind: 'win', mark: 'circle', line: 'rotate_45', cells: [ 0, 4, 8 ] } };
 
     expect(gameStatus(game).text).toBe('You take the round');
-    expect(gameStatus(game).hint).toBe('Next round starts in a moment');
+    // Раунд сам не скидається: замість підказки під бейджем стоїть кнопка Next round
+    expect(gameStatus(game).hint).toBeNull();
     expect(canMove(game)).toBe(false);
 });
 
@@ -46,7 +47,7 @@ test('a round the opponent won', () => {
 });
 
 test('a draw', () => {
-    expect(gameStatus({ ...GAME, result: { kind: 'draw' } })).toMatchObject({ text: 'Draw. Nobody takes this one', tone: 'muted' });
+    expect(gameStatus({ ...GAME, result: { kind: 'draw' } })).toMatchObject({ text: 'Draw', hint: null, tone: 'muted' });
 });
 
 test('no moves while waiting for the second player', () => {

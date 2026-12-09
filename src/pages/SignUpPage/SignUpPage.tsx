@@ -72,8 +72,8 @@ const SignUpPage: FC = () => {
                 <h2
                     className={
                         cn([
-                            'font-display text-4xl font-bold tracking-heading',
-                            'md:text-page-title'
+                            'font-display text-title font-bold tracking-heading',
+                            'md:text-display'
                         ])
                     }
                 >
